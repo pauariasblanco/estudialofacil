@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Estudio Pro — Tu asistente de estudio</title>
+  <meta name="description" content="Web app todo-en-uno para estudiar: pomodoro, tareas, tarjetas, notas, progreso y más. 100% en un solo archivo, con guardado local." />
+  <style>
+    :root{
+      --bg:#f7f7fb; --fg:#0f172a; --muted:#64748b; --card:#ffffff; --primary:#6366f1; --primary-2:#4f46e5; --ok:#16a34a; --warn:#f59e0b; --danger:#ef4444; --border:#e5e7eb;
+    }
+    body.dark{--bg:#0b1021; --fg:#e5e7eb; --muted:#9aa4b2; --card:#11152a; --primary:#7c82ff; --primary-2:#9aa0ff; --ok:#22c55e; --warn:#fbbf24; --danger:#f87171; --border:#1f2540}
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Inter,Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji"; background:var(--bg); color:var(--fg)}
+    .container{max-width:1100px;margin:0 auto;padding:20px}
+    header{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:16px 0}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--primary),var(--ok));display:grid;place-items:center;color:white;font-weight:800}
+    h1{font-size:20px;margin:0}
+    .tag{font-size:12px;color:var(--muted)}
+    .controls{display:flex;gap:8px;align-items:center}
+    button, .btn{border:1px solid var(--border); background:var(--card); color:var(--fg); border-radius:12px; padding:8px 12px; cursor:pointer; transition:.2s ease; box-shadow:0 1px 0 rgba(0,0,0,.04)}
+    button:hover{transform:translateY(-1px)}
+    .btn-primary{background:var(--primary); color:white; border-color:transparent}
+    .btn-danger{background:var(--danger); color:white; border-color:transparent}
+    .btn-ghost{background:transparent}
+    .grid{display:grid; gap:16px}
+    @media(min-width:900px){.grid{grid-template-columns:1.2fr 1fr}}
+    .card{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px}
+    .card h2{margin:0 0 8px 0; font-size:18px}
+    .muted{color:var(--muted)}
+    input[type="text"], input[type="number"], textarea{width:100%; padding:10px 12px; border:1px solid var(--border); background:transparent; border-radius:10px; color:var(--fg)}
+    textarea{min-height:140px; resize:vertical}
+    .row{display:flex; gap:10px; align-items:center}
+    .row-wrap{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+    .chip{padding:6px 10px; border-radius:999px; background:rgba(99,102,241,.12); color:var(--primary); font-size:12px; border:1px solid rgba(99,102,241,.25)}
+    .list{display:flex; flex-direction:column; gap:8px; margin-top:10px}
+    .item{display:flex; gap:10px; align-items:center; padding:10px; border:1px dashed var(--border); border-radius:12px}
+    .item.completed{opacity:.6; text-decoration:line-through}
+    .grow{flex:1}
+    .right{margin-left:auto}
+    .small{font-size:12px}
+    .kpi{display:flex; gap:12px; flex-wrap:wrap}
+    .kpi div{padding:10px 12px; border-radius:12px; border:1px solid var(--border); background:var(--card)}
+    nav.tabs{display:flex; gap:8px; flex-wrap:wrap}
+    nav.tabs button{padding:10px 12px; border-radius:10px}
+    nav.tabs button.active{background:var(--primary); color:white; border-color:transparent}
+    .hidden{display:none}
+    .progress{height:10px;background:var(--border);border-radius:999px;overflow:hidden}
+    .progress>span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--primary),var(--ok))}
+    .pill{border-radius:999px; padding:4px 8px; border:1px solid var(--border)}
+    .footer{color:var(--muted); font-size:12px; padding:10px 0 30px}
+    .split{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+    @media(max-width:700px){.split{grid-template-columns:1fr}}
+    .help{font-size:14px}
+    dialog{border:none; padding:0; border-radius:16px; max-width:720px; width:min(92vw,720px)}
+    dialog .content{padding:16px; background:var(--card); border:1px solid var(--border); border-radius:16px}
+    dialog::backdrop{background:rgba(0,0,0,.35)}
+    .link{color:var(--primary); text-decoration:underline; cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">Σ</div>
+        <div>
+          <h1>Estudio Pro</h1>
+          <div class="tag">Pomodoro · Tareas · Tarjetas · Notas · Progreso</div>
+        </div>
+      </div>
+      <div class="controls">
+        <span id="today" class="pill"></span>
+        <button id="toggleDark" title="Modo oscuro">🌙</button>
+        <button id="btnExport" class="btn">⬇️ Exportar</button>
+        <label class="btn">⬆️ Importar
+          <input id="fileImport" type="file" accept="application/json" hidden>
+        </label>
+        <button id="btnHelp" class="btn-ghost" title="Ayuda">❓</button>
+      </div>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button data-tab="tareas" class="active">Tareas</button>
+      <button data-tab="pomodoro">Pomodoro</button>
+      <button data-tab="tarjetas">Tarjetas</button>
+      <button data-tab="notas">Notas</button>
+      <button data-tab="progreso">Progreso</button>
+    </nav>
+
+    <section id="view-tareas" class="grid" aria-label="Gestor de tareas">
+      <div class="card">
+        <h2>Lista de tareas</h2>
+        <div class="row">
+          <input id="taskText" type="text" placeholder="Nueva tarea… (Enter para añadir)" />
+          <select id="taskPriority" title="Prioridad">
+            <option value="media">Prioridad: Media</option>
+            <option value="alta">Prioridad: Alta</option>
+            <option value="baja">Prioridad: Baja</option>
+          </select>
+          <button id="addTask" class="btn-primary">Añadir</button>
+        </div>
+        <div class="row-wrap small" style="margin-top:8px">
+          <label><input type="checkbox" id="filterPend" checked> Pendientes</label>
+          <label><input type="checkbox" id="filterComp" checked> Completadas</label>
+          <label>Ordenar
+            <select id="sortTasks">
+              <option value="fecha">por fecha</option>
+              <option value="prioridad">por prioridad</option>
+              <option value="texto">por texto</option>
+            </select>
+          </label>
+        </div>
+        <div id="taskList" class="list" aria-live="polite"></div>
+      </div>
+      <div class="card">
+        <h2>Plan rápido</h2>
+        <div class="split">
+          <div>
+            <label>Tema/Asignatura<input id="planTema" type="text" placeholder="p.ej., Álgebra"/></label>
+          </div>
+          <div>
+            <label>Objetivo de hoy<input id="planObjetivo" type="text" placeholder="p.ej., 20 ejercicios"/></label>
+          </div>
+        </div>
+        <div style="margin-top:10px" class="row">
+          <button id="guardarPlan" class="btn">Guardar</button>
+          <span id="planStatus" class="muted small"></span>
+        </div>
+        <div id="planPreview" class="kpi" style="margin-top:10px"></div>
+      </div>
+    </section>
+
+    <section id="view-pomodoro" class="grid hidden" aria-label="Temporizador Pomodoro">
+      <div class="card">
+        <h2>Temporizador</h2>
+        <div class="kpi">
+          <div>Sesión: <strong id="pomoLabel">Foco</strong></div>
+          <div>Sesiones completadas: <strong id="pomoCount">0</strong></div>
+          <div>Objetivo diario: <strong id="pomoDaily">8</strong></div>
+        </div>
+        <div style="text-align:center; margin:16px 0">
+          <div style="font-size:56px; font-weight:700" id="pomoTime">25:00</div>
+          <div class="progress" style="margin-top:8px"><span id="pomoProgress"></span></div>
+        </div>
+        <div class="row" style="justify-content:center">
+          <button id="pomoStart" class="btn-primary">Iniciar</button>
+          <button id="pomoPause">Pausar</button>
+          <button id="pomoReset" class="btn">Reiniciar</button>
+        </div>
+        <div class="row-wrap small" style="margin-top:12px; justify-content:center">
+          <label>Foco (min) <input id="pomoWork" type="number" min="1" value="25"></label>
+          <label>Descanso corto <input id="pomoShort" type="number" min="1" value="5"></label>
+          <label>Descanso largo <input id="pomoLong" type="number" min="1" value="15"></label>
+          <label>c/4 ciclos largos <input id="pomoEvery" type="number" min="2" value="4"></label>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Registro de hoy</h2>
+        <div id="pomoLog" class="list small" style="max-height:260px; overflow:auto"></div>
+        <button id="pomoClear" class="btn-danger" style="margin-top:8px">Limpiar registro</button>
+      </div>
+    </section>
+
+    <section id="view-tarjetas" class="grid hidden" aria-label="Tarjetas de memoria">
+      <div class="card">
+        <h2>Crear tarjetas</h2>
+        <div class="split">
+          <label>Frente<input id="fcFront" type="text" placeholder="Pregunta / término"/></label>
+          <label>Reverso<input id="fcBack" type="text" placeholder="Respuesta / definición"/></label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="addCard" class="btn-primary">Añadir tarjeta</button>
+          <span class="small muted">Consejo: usa \n para varias líneas</span>
+        </div>
+        <div id="cardList" class="list" style="margin-top:12px"></div>
+      </div>
+      <div class="card">
+        <h2>Practicar</h2>
+        <div class="row-wrap small">
+          <span>Modo:</span>
+          <label><input type="radio" name="fcMode" value="random" checked> Aleatorio</label>
+          <label><input type="radio" name="fcMode" value="secuencial"> Secuencial</label>
+        </div>
+        <div id="practiceBox" class="item" style="min-height:120px; align-items:start">
+          <div class="grow">
+            <div class="muted small">Frente</div>
+            <div id="practiceFront" style="white-space:pre-wrap; font-weight:600"></div>
+            <div class="muted small" style="margin-top:8px">Reverso</div>
+            <div id="practiceBack" style="white-space:pre-wrap"></div>
+          </div>
+          <div class="row" style="align-self:end">
+            <button id="btnFlip">Voltear</button>
+            <button id="btnFail" class="btn">Fallé</button>
+            <button id="btnPass" class="btn-primary">Correcta</button>
+          </div>
+        </div>
+        <div class="kpi" style="margin-top:10px">
+          <div>Vistas: <strong id="statSeen">0</strong></div>
+          <div>✔ Correctas: <strong id="statPass">0</strong></div>
+          <div>✖ Incorrectas: <strong id="statFail">0</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-notas" class="grid hidden" aria-label="Notas">
+      <div class="card">
+        <h2>Notas rápidas</h2>
+        <textarea id="notes" placeholder="Escribe tus notas aquí… (guardado automático)"></textarea>
+        <div class="row small" style="margin-top:8px">
+          <span class="muted">Longitud: <span id="notesLen">0</span> caracteres</span>
+          <span class="right muted">Ctrl/Cmd + S para guardar manualmente</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Búsqueda</h2>
+        <input id="searchAll" type="text" placeholder="Buscar en tareas, tarjetas y notas"/>
+        <div id="searchResults" class="list" style="margin-top:10px"></div>
+      </div>
+    </section>
+
+    <section id="view-progreso" class="grid hidden" aria-label="Progreso">
+      <div class="card">
+        <h2>Resumen</h2>
+        <div class="kpi">
+          <div>Tareas totales: <strong id="kpiTasks">0</strong></div>
+          <div>Completadas: <strong id="kpiDone">0</strong></div>
+          <div>Tarjetas: <strong id="kpiCards">0</strong></div>
+          <div>Sesiones Pomodoro hoy: <strong id="kpiPomos">0</strong></div>
+        </div>
+        <div style="margin-top:10px">
+          Progreso de tareas
+          <div class="progress"><span id="barTasks"></span></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Consejos rápidos</h2>
+        <ul class="help">
+          <li>Bloques de 25/5 funcionan muy bien. Ajusta a tu estilo.</li>
+          <li>Divide tareas grandes en subtareas pequeñas y accionables.</li>
+          <li>Repasa tarjetas a diario; marca las difíciles para repetir.</li>
+          <li>Revisa tu resumen a final del día para mejorar mañana.</li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="footer">Hecho con ❤ · Todo se guarda en tu navegador (localStorage). No requiere internet.</div>
+  </div>
+
+  <dialog id="helpDialog">
+    <div class="content">
+      <h3>Atajos y trucos</h3>
+      <ul class="help">
+        <li><strong>g</strong> luego <strong>t/p/a/n/r</strong>: Ir a Tareas/Pomodoro/Tarjetas/Notas/pRogreso</li>
+        <li><strong>Enter</strong> en "Nueva tarea" para añadir rápidamente</li>
+        <li><strong>Espacio</strong> en Pomodoro: iniciar/pausar</li>
+        <li><strong>Ctrl/Cmd + S</strong>: Guardar notas manualmente</li>
+        <li>Exporta/Importa para respaldos o mover tus datos</li>
+      </ul>
+      <div class="row" style="justify-content:end; margin-top:10px"><button id="helpClose" class="btn-primary">Entendido</button></div>
+    </div>
+  </dialog>
+
+  <script>
+    // ---------- Utilidades ----------
+    const $ = (sel, el=document) => el.querySelector(sel);
+    const $$ = (sel, el=document) => Array.from(el.querySelectorAll(sel));
+    const save = () => localStorage.setItem('estudioPro', JSON.stringify(state));
+    const load = () => JSON.parse(localStorage.getItem('estudioPro')||'null');
+    const fmt2 = n => String(n).padStart(2,'0');
+    const todayStr = () => new Date().toLocaleDateString(undefined,{weekday:'long', day:'2-digit', month:'short'});
+
+    // ---------- Estado ----------
+    const state = load() || {
+      theme:'light',
+      tasks:[], // {id, text, done, pri, created}
+      plan:{ tema:'', objetivo:'', ts:0 },
+      flashcards:[], // {id, front, back, seen, pass, fail}
+      notes:'',
+      pomodoro:{work:25, short:5, long:15, every:4, count:0, log:[], dailyGoal:8, lastDay:''}
+    };
+
+    // ---------- Tema ----------
+    function applyTheme(){
+      document.body.classList.toggle('dark', state.theme==='dark');
+    }
+
+    // ---------- Tabs ----------
+    function showTab(name){
+      $$('#tabs button').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+      ['tareas','pomodoro','tarjetas','notas','progreso'].forEach(n=>{
+        $('#view-'+n).classList.toggle('hidden', n!==name);
+      });
+      save();
+      updateKPIs();
+    }
+
+    // ---------- Tareas ----------
+    function addTask(text, pri){
+      if(!text.trim()) return;
+      state.tasks.push({id:crypto.randomUUID(), text:text.trim(), done:false, pri:pri||'media', created:Date.now()});
+      save(); renderTasks(); updateKPIs();
+    }
+    function toggleTask(id){
+      const t = state.tasks.find(x=>x.id===id); if(!t) return; t.done=!t.done; save(); renderTasks(); updateKPIs();
+    }
+    function delTask(id){ state.tasks = state.tasks.filter(t=>t.id!==id); save(); renderTasks(); updateKPIs(); }
+    function renderTasks(){
+      const showPend = $('#filterPend').checked, showComp=$('#filterComp').checked;
+      const sort = $('#sortTasks').value;
+      const list = $('#taskList'); list.innerHTML='';
+      let tasks = state.tasks.slice();
+      if(sort==='prioridad'){
+        const order = {alta:0, media:1, baja:2}; tasks.sort((a,b)=>order[a.pri]-order[b.pri]);
+      }else if(sort==='texto'){ tasks.sort((a,b)=>a.text.localeCompare(b.text)); }
+      else { tasks.sort((a,b)=>a.created-b.created); }
+      for(const t of tasks){
+        if((t.done && !showComp) || (!t.done && !showPend)) continue;
+        const div = document.createElement('div'); div.className='item'+(t.done?' completed':'');
+        div.innerHTML = `
+          <input type="checkbox" ${t.done?'checked':''} aria-label="completar">
+          <div class="grow">${t.text} <span class="pill small">${t.pri}</span></div>
+          <button class="btn" title="editar">✏️</button>
+          <button class="btn-danger" title="borrar">🗑️</button>`;
+        const [chk, , editBtn, delBtn] = div.children;
+        chk.addEventListener('change', ()=>toggleTask(t.id));
+        delBtn.addEventListener('click', ()=>delTask(t.id));
+        editBtn.addEventListener('click', ()=>{
+          const newText = prompt('Editar tarea', t.text); if(newText!==null){ t.text=newText.trim(); save(); renderTasks(); }
+        });
+        list.appendChild(div);
+      }
+      $('#kpiTasks').textContent = state.tasks.length;
+      $('#kpiDone').textContent = state.tasks.filter(t=>t.done).length;
+      // progress bar
+      const done = state.tasks.filter(t=>t.done).length, total = Math.max(1,state.tasks.length);
+      $('#barTasks').style.width = (done/total*100)+'%';
+    }
+
+    // ---------- Plan ----------
+    function renderPlan(){
+      $('#planTema').value = state.plan.tema||'';
+      $('#planObjetivo').value = state.plan.objetivo||'';
+      const box = $('#planPreview'); box.innerHTML='';
+      if(state.plan.tema) box.innerHTML += `<div>📘 Tema: <strong>${state.plan.tema}</strong></div>`;
+      if(state.plan.objetivo) box.innerHTML += `<div>🎯 Objetivo: <strong>${state.plan.objetivo}</strong></div>`;
+      if(state.plan.ts) box.innerHTML += `<div class="muted">Guardado: ${new Date(state.plan.ts).toLocaleTimeString()}</div>`;
+    }
+
+    // ---------- Pomodoro ----------
+    let timer=null, remaining=0, totalThisSession=0, phase='work', cycles=0, lastTick=0, running=false;
+    function setPomoUI(){
+      $('#pomoWork').value = state.pomodoro.work;
+      $('#pomoShort').value = state.pomodoro.short;
+      $('#pomoLong').value = state.pomodoro.long;
+      $('#pomoEvery').value = state.pomodoro.every;
+      $('#pomoDaily').textContent = state.pomodoro.dailyGoal;
+      $('#pomoCount').textContent = state.pomodoro.count;
+      $('#pomoLabel').textContent = (phase==='work'?'Foco': (phase==='short'?'Descanso corto':'Descanso largo'));
+      $('#pomoTime').textContent = fmt2(Math.floor(remaining/60))+':'+fmt2(Math.floor(remaining%60));
+      const pct = totalThisSession? (1-remaining/totalThisSession)*100 : 0; $('#pomoProgress').style.width=pct+'%';
+    }
+    function beep(){
+      try{ const a=new (window.AudioContext||window.webkitAudioContext)(); const o=a.createOscillator(); const g=a.createGain(); o.type='sine'; o.frequency.value=880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0.001,a.currentTime); g.gain.exponentialRampToValueAtTime(0.2,a.currentTime+0.02); o.start(); setTimeout(()=>{g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.3); o.stop(a.currentTime+0.35)},300);}catch(e){}
+    }
+    function logPomo(text){ state.pomodoro.log.unshift({t:Date.now(), text}); if(state.pomodoro.log.length>200) state.pomodoro.log.pop(); save(); renderPomoLog(); }
+    function renderPomoLog(){
+      const box = $('#pomoLog'); box.innerHTML='';
+      const dayStr = new Date().toDateString();
+      if(state.pomodoro.lastDay!==dayStr){ state.pomodoro.lastDay = dayStr; state.pomodoro.count = 0; save(); }
+      for(const e of state.pomodoro.log){
+        const div=document.createElement('div'); div.className='item';
+        div.innerHTML = `<div class="small muted">${new Date(e.t).toLocaleTimeString()}</div><div class="grow">${e.text}</div>`;
+        box.appendChild(div);
+      }
+      $('#kpiPomos').textContent = state.pomodoro.count;
+      save();
+    }
+    function startPhase(kind){
+      phase = kind;
+      remaining = (kind==='work'?state.pomodoro.work : kind==='short'? state.pomodoro.short : state.pomodoro.long) * 60;
+      totalThisSession = remaining; lastTick = Date.now(); running = true; setPomoUI();
+      clearInterval(timer); timer = setInterval(tick, 250);
+    }
+    function nextPhase(){
+      if(phase==='work'){ cycles++; state.pomodoro.count++; const longNow = (cycles % state.pomodoro.every === 0); startPhase(longNow? 'long':'short'); beep(); logPomo('✔ Foco completado'); }
+      else { startPhase('work'); beep(); logPomo('☕ Descanso completado'); }
+      save(); updateKPIs();
+    }
+    function tick(){ if(!running) return; const now=Date.now(); const delta=(now-lastTick)/1000; lastTick=now; remaining-=delta; if(remaining<=0){ remaining=0; running=false; clearInterval(timer); nextPhase(); } setPomoUI(); }
+
+    // ---------- Flashcards ----------
+    let idx=0, reveal=false, mode='random';
+    function addCard(){
+      const front=$('#fcFront').value, back=$('#fcBack').value; if(!front.trim()||!back.trim()) return;
+      state.flashcards.push({id:crypto.randomUUID(), front:front, back:back, seen:0, pass:0, fail:0});
+      $('#fcFront').value=''; $('#fcBack').value=''; save(); renderCards(); updateKPIs();
+      if(state.flashcards.length===1) loadPractice();
+    }
+    function renderCards(){
+      const box=$('#cardList'); box.innerHTML='';
+      state.flashcards.forEach(c=>{
+        const div=document.createElement('div'); div.className='item';
+        div.innerHTML=`<div class="grow"><strong>${c.front}</strong><div class="small muted">${c.back}</div></div>
+          <span class="small">${c.pass}✔/${c.fail}✖</span>
+          <button class="btn" title="editar">✏️</button>
+          <button class="btn-danger" title="borrar">🗑️</button>`;
+        const [ , , editBtn, delBtn] = div.children;
+        editBtn.addEventListener('click',()=>{
+          const nf=prompt('Editar frente', c.front); if(nf===null) return; const nb=prompt('Editar reverso', c.back); if(nb===null) return; c.front=nf; c.back=nb; save(); renderCards(); loadPractice();
+        });
+        delBtn.addEventListener('click',()=>{ state.flashcards = state.flashcards.filter(x=>x.id!==c.id); save(); renderCards(); loadPractice(); updateKPIs(); });
+        box.appendChild(div);
+      });
+      $('#kpiCards').textContent = state.flashcards.length;
+    }
+    function pickIndex(){
+      if(state.flashcards.length===0){ $('#practiceFront').textContent='Añade tarjetas para practicar'; $('#practiceBack').textContent=''; return; }
+      if(mode==='random'){ idx = Math.floor(Math.random()*state.flashcards.length); }
+      else { idx = (idx+1)%state.flashcards.length; }
+      reveal=false; const c = state.flashcards[idx];
+      $('#practiceFront').textContent=c.front; $('#practiceBack').textContent=reveal?'':"";
+    }
+    function flip(){ reveal=!reveal; $('#practiceBack').textContent = reveal? state.flashcards[idx].back : '' }
+    function grade(ok){
+      if(state.flashcards.length===0) return; const c=state.flashcards[idx]; c.seen++; ok? c.pass++ : c.fail++; save();
+      $('#statSeen').textContent = (Number($('#statSeen').textContent)||0)+1;
+      $('#statPass').textContent = (Number($('#statPass').textContent)||0)+(ok?1:0);
+      $('#statFail').textContent = (Number($('#statFail').textContent)||0)+(!ok?1:0);
+      pickIndex();
+    }
+    function loadPractice(){ $('#statSeen').textContent='0'; $('#statPass').textContent='0'; $('#statFail').textContent='0'; pickIndex(); }
+
+    // ---------- Notas y búsqueda ----------
+    function renderNotes(){ $('#notes').value = state.notes||''; $('#notesLen').textContent = state.notes.length; }
+    function doSearch(){
+      const q = $('#searchAll').value.toLowerCase(); const box=$('#searchResults'); box.innerHTML=''; if(!q) return;
+      const adds = [];
+      state.tasks.forEach(t=>{ if(t.text.toLowerCase().includes(q)) adds.push({type:'Tarea', text:t.text}); });
+      state.flashcards.forEach(c=>{ if(c.front.toLowerCase().includes(q)||c.back.toLowerCase().includes(q)) adds.push({type:'Tarjeta', text:c.front+' — '+c.back}); });
+      if(state.notes.toLowerCase().includes(q)) adds.push({type:'Notas', text:'Coincidencia en notas'});
+      for(const a of adds){ const div=document.createElement('div'); div.className='item'; div.innerHTML=`<span class="chip">${a.type}</span><div class="grow">${a.text}</div>`; box.appendChild(div); }
+    }
+
+    // ---------- KPIs ----------
+    function updateKPIs(){
+      $('#kpiTasks').textContent = state.tasks.length;
+      $('#kpiDone').textContent = state.tasks.filter(t=>t.done).length;
+      $('#kpiCards').textContent = state.flashcards.length;
+      $('#kpiPomos').textContent = state.pomodoro.count;
+      const done = state.tasks.filter(t=>t.done).length, total = Math.max(1,state.tasks.length);
+      $('#barTasks').style.width = (done/total*100)+'%';
+    }
+
+    // ---------- Export/Import ----------
+    function exportData(){ const blob = new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='estudio-pro-backup.json'; a.click(); URL.revokeObjectURL(url); }
+    function importData(file){ const r=new FileReader(); r.onload = () => { try{ const data=JSON.parse(r.result); Object.assign(state, data); save(); init(); alert('Datos importados'); }catch(e){ alert('Archivo no válido'); } }; r.readAsText(file); }
+
+    // ---------- Eventos y arranque ----------
+    function init(){
+      applyTheme();
+      $('#today').textContent = todayStr();
+      renderTasks(); renderPlan(); setPomoUI(); renderPomoLog(); renderCards(); renderNotes(); loadPractice(); updateKPIs();
+    }
+
+    // Header
+    $('#toggleDark').addEventListener('click', ()=>{ state.theme = state.theme==='dark'?'light':'dark'; applyTheme(); save(); });
+    $('#btnHelp').addEventListener('click', ()=>$('#helpDialog').showModal());
+    $('#helpClose').addEventListener('click', ()=>$('#helpDialog').close());
+    $('#btnExport').addEventListener('click', exportData);
+    $('#fileImport').addEventListener('change', e=>{ const f=e.target.files[0]; if(f) importData(f); e.target.value=''; });
+
+    // Tabs
+    $$('#tabs button').forEach(b=> b.addEventListener('click', ()=>showTab(b.dataset.tab)) );
+
+    // Tareas
+    $('#addTask').addEventListener('click', ()=> addTask($('#taskText').value, $('#taskPriority').value));
+    $('#taskText').addEventListener('keydown', e=>{ if(e.key==='Enter'){ addTask($('#taskText').value, $('#taskPriority').value); $('#taskText').value=''; }});
+    $('#filterPend').addEventListener('change', renderTasks);
+    $('#filterComp').addEventListener('change', renderTasks);
+    $('#sortTasks').addEventListener('change', renderTasks);
+    $('#guardarPlan').addEventListener('click', ()=>{ state.plan.tema=$('#planTema').value; state.plan.objetivo=$('#planObjetivo').value; state.plan.ts=Date.now(); save(); $('#planStatus').textContent='Guardado'; setTimeout(()=>$('#planStatus').textContent='',1500); renderPlan(); });
+
+    // Pomodoro
+    const setFromInputs = ()=>{ state.pomodoro.work=+$('#pomoWork').value||25; state.pomodoro.short=+$('#pomoShort').value||5; state.pomodoro.long=+$('#pomoLong').value||15; state.pomodoro.every=+$('#pomoEvery').value||4; save(); setPomoUI(); };
+    $('#pomoWork').addEventListener('change', setFromInputs);
+    $('#pomoShort').addEventListener('change', setFromInputs);
+    $('#pomoLong').addEventListener('change', setFromInputs);
+    $('#pomoEvery').addEventListener('change', setFromInputs);
+    $('#pomoStart').addEventListener('click', ()=>{ if(!running){ if(remaining<=0) startPhase(phase); else { running=true; lastTick=Date.now(); timer=setInterval(tick,250); } } });
+    $('#pomoPause').addEventListener('click', ()=>{ running=false; clearInterval(timer); });
+    $('#pomoReset').addEventListener('click', ()=>{ running=false; clearInterval(timer); remaining=state.pomodoro.work*60; phase='work'; totalThisSession=remaining; cycles=0; setPomoUI(); });
+    $('#pomoClear').addEventListener('click', ()=>{ if(confirm('¿Borrar el registro de Pomodoro?')){ state.pomodoro.log=[]; save(); renderPomoLog(); }});
+    // start default remaining
+    remaining = state.pomodoro.work*60; totalThisSession=remaining;
+
+    // Flashcards
+    $('#addCard').addEventListener('click', addCard);
+    $$('input[name="fcMode"]').forEach(r=> r.addEventListener('change', e=>{ mode=e.target.value; pickIndex(); }) );
+    $('#btnFlip').addEventListener('click', flip);
+    $('#btnPass').addEventListener('click', ()=>grade(true));
+    $('#btnFail').addEventListener('click', ()=>grade(false));
+
+    // Notas
+    $('#notes').addEventListener('input', ()=>{ state.notes = $('#notes').value; $('#notesLen').textContent = state.notes.length; save(); });
+    $('#searchAll').addEventListener('input', doSearch);
+
+    // Atajos
+    document.addEventListener('keydown', e=>{
+      if(e.key===' ' && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='TEXTAREA'){
+        e.preventDefault(); if(running) { $('#pomoPause').click(); } else { $('#pomoStart').click(); }
+      }
+      if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s'){ e.preventDefault(); save(); $('#notesLen').textContent = state.notes.length; }
+      if(e.key.toLowerCase()==='g'){ window.__gkey=true; setTimeout(()=>window.__gkey=false,1200); }
+      else if(window.__gkey){ const map={t:'tareas', p:'pomodoro', a:'tarjetas', n:'notas', r:'progreso'}; const tab=map[e.key.toLowerCase()]; if(tab){ showTab(tab); window.__gkey=false; } }
+    });
+
+    // Primera carga
+    init();
+  </script>
+</body>
+</html>
